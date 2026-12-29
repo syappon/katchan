@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>帰り道</title>
+<meta name="claude:search" content="縦画面のスマホ向けローグライクゲーム。9×11マスの地下迷宮をスワイプで1歩ずつ進み、重い宝を拾って潜り、好きな階で引き返して地上を目指す。生きて帰った分だけが得点になる。行きは赤土色、帰りは青い夜の色の画面。ターン制ダンジョン探索、欲張り(プッシュ・ユア・ラック)型のミニゲーム。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#a8452a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{--bg:#a8452a;--deep:#6d2616;--ink:#fff3dc;--hot:#ffd84a;--key:#17665f;color-scheme:dark;margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:background .5s}
+body.up{--bg:#24367e;--deep:#101a4a;--ink:#eef3ff;--hot:#ffe27a;--key:#b8324a}
+h1,h2,.num{font-family:"Mochiy Pop One","Zen Maru Gothic",sans-serif;font-weight:400;margin:0}
+p{margin:0}
+button{font-family:inherit;font-weight:700;font-size:17px;line-height:1.2;color:var(--ink);background:var(--deep);border:0;border-radius:14px;min-height:52px;padding:6px 10px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button:active{transform:translateY(2px)}
+button:disabled{opacity:.42;cursor:default;transform:none}
+button.go{background:var(--key);color:#fff;font-size:18px}
+#game{height:100%;max-width:520px;margin:auto;padding:8px 12px 12px;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:7px}
+#top{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center}
+#floor{font-size:24px;line-height:1}
+#hearts{display:grid;grid-template-columns:repeat(4,16px);gap:2px 3px}
+#hearts svg{width:16px;height:16px;flex:none}
+#gold{font-size:22px;line-height:1;color:var(--hot)}
+#gold small{font:700 13px "Zen Maru Gothic",sans-serif}
+#ask{min-height:44px;width:44px;padding:0;border-radius:50%;font-size:20px}
+#route{display:grid;grid-template-columns:auto repeat(8,minmax(0,1fr));gap:4px;font-size:13px;font-weight:700;align-items:stretch}
+#route span{background:var(--deep);border-radius:7px;height:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;gap:3px;opacity:.5}
+#route span.seen{opacity:1}
+#route span.now{background:var(--ink);color:var(--deep)}
+#route i{display:flex;gap:2px;height:5px}
+#route i b{width:5px;height:5px;border-radius:50%;background:#ff6a50}
+#route span.now i b{background:#d92f1c}
+#route em{font-style:normal;align-self:center;padding-right:2px}
+#hold{position:relative;touch-action:none}
+canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:12px;touch-action:none}
+#say{min-height:46px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px;line-height:1.35;font-weight:700}
+#load{text-align:right;font-size:13px;white-space:nowrap}
+#pips{display:flex;gap:4px;justify-content:flex-end;height:12px;margin-top:3px}
+#pips b{width:12px;height:12px;border-radius:50%;border:2px solid var(--hot)}
+#pips b.on{background:var(--hot)}
+#pips.next b{border-color:#ff6a50}#pips.next b.on{background:#ff6a50}
+#keys{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
+#keys button small{display:block;font-size:13px;font-weight:500;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.over{position:fixed;inset:0;display:none;overflow:auto;background:var(--bg)}
+.over.on{display:block}
+.sheet{background:color-mix(in srgb,var(--deep) 82%,transparent)}
+.sheet.on{display:grid;align-items:end}
+.sheet>div{background:var(--ink);color:#2a1a16;border-radius:22px 22px 0 0;padding:24px 20px max(20px,env(safe-area-inset-bottom));width:100%;max-width:520px;margin:0 auto;max-height:100%;overflow:auto;display:grid;gap:14px}
+.sheet h2{font-size:26px;line-height:1.2}
+.sheet button{color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.foes{display:grid;gap:10px}
+.foes div{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;line-height:1.4;font-size:15px}
+.foes canvas{position:static;width:48px;height:48px;margin:0}
+#title svg.art{display:block;width:100%;height:100%;position:absolute;inset:0}
+#title>div{position:relative;min-height:100%;max-width:520px;margin:auto;padding:26px 20px 20px;display:flex;flex-direction:column}
+#title>div::before{content:"";position:absolute;inset:auto -100vw 0;height:300px;background:linear-gradient(transparent,#3d1114 34%)}
+#title>div>*{position:relative}
+#title h1{font-size:clamp(46px,15vw,68px);line-height:1.05;color:#fff6e0}
+#title .best{font-weight:700;color:#fff6e0}
+#title ol{list-style:none;margin:auto 0 14px;padding:0;display:grid;gap:7px;font-weight:700;font-size:16px;line-height:1.4;color:#fff3dc}
+#title .acts{display:grid;gap:9px}
+#end>div{min-height:100%;max-width:520px;margin:auto;padding:36px 20px 20px;display:flex;flex-direction:column;gap:14px}
+#end h2{font-size:44px;line-height:1.1}
+#sum{font-size:64px;line-height:1;color:var(--hot)}
+#sum small{font-size:24px}
+#haul{display:grid;gap:0;margin:0;padding:0;list-style:none;overflow:auto;flex:1 1 120px;align-content:start}
+#haul li{display:flex;justify-content:space-between;padding:7px 0;border-bottom:2px solid var(--deep);font-weight:700}
+#end.lost #haul li{opacity:.62;text-decoration:line-through}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<main id="game">
+  <div id="top"><div id="floor" class="num"></div><div id="hearts" role="img"></div><div id="gold" class="num"></div><button id="ask" aria-label="遊び方">?</button></div>
+  <div id="route"></div>
+  <div id="hold"><canvas id="board" role="img" aria-label="迷宮の盤面。矢印キーで1歩、スペースキーで待つ"></canvas></div>
+  <div id="say"><p id="msg" aria-live="polite"></p><div id="load"><span id="kg"></span><div id="pips"></div></div></div>
+  <div id="keys">
+    <button id="drop">宝を置く<small id="dropn"></small></button>
+    <button id="potion">薬<small id="potn"></small></button>
+    <button id="smoke">煙玉<small id="smon"></small></button>
+  </div>
+</main>
+
+<section id="title" class="over">
+  <svg class="art" viewBox="0 0 390 780" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9502e"/><stop offset="1" stop-color="#ffb14e"/></linearGradient></defs>
+    <rect width="390" height="300" fill="url(#sky)"/>
+    <circle cx="302" cy="196" r="46" fill="#fff0b8"/>
+    <path d="M-10 250Q70 190 160 232T400 214V320H-10Z" fill="#c4492c"/>
+    <path d="M-10 272Q110 238 220 262T400 254V340H-10Z" fill="#2f6b4f"/>
+    <path d="M42 262v-42l34-26 34 26v42z" fill="#fff0d2"/><path d="M76 194l34 26v42H86z" fill="#e8c795"/><path d="M32 224l44-36 44 36-7 8-37-30-37 30z" fill="#7d2415"/><path d="M52 232h16v16H52z" fill="#ffcf3d"/><path d="M86 230h15v32H86z" fill="#8d4a28"/><path d="M96 196v-18h10v26z" fill="#7d2415"/>
+    <path d="M-10 268Q110 252 220 266T400 260V790H-10Z" fill="#9b3d25"/>
+    <path d="M-10 400Q100 380 210 402T400 392V790H-10Z" fill="#7c2c1c"/>
+    <path d="M-10 540Q120 520 230 544T400 530V790H-10Z" fill="#571b18"/>
+    <path d="M204 262h54v74h84v74H214v52H70v78h180v90h-54v-38H18V410h142v-54h44z" fill="#2c0f17"/>
+    <g fill="#e09a56"><path d="M212 278h38v5h-38zM212 292h38v5h-38zM212 306h38v5h-38zM212 320h38v5h-38z"/><path d="M216 262h5v72h-5zM241 262h5v72h-5z"/><path d="M168 372h34v5h-34zM168 386h34v5h-34zM168 400h34v5h-34z"/><path d="M172 360h5v50h-5zM193 360h5v50h-5z"/></g>
+    <g><ellipse cx="318" cy="409" rx="20" ry="4" fill="#14060b"/><path d="M299 408l4-22 9 9 7-14 7 14 9-9 4 22z" fill="#ffc83a"/><path d="M319 381l7 14 9-9 4 22h-20z" fill="#e89a1f"/><circle cx="319" cy="401" r="4" fill="#e8402c"/></g>
+    <g><ellipse cx="116" cy="461" rx="30" ry="5" fill="#14060b"/><path d="M92 460V430q0-24 24-24t24 24v30z" fill="#16685f"/><path d="M116 406q24 0 24 24v30h-14z" fill="#0d4a46"/><path d="M100 432q0-14 16-14t16 14-16 14-16-14z" fill="#ffdcae"/><circle cx="111" cy="432" r="2.6" fill="#2a1016"/><circle cx="123" cy="432" r="2.6" fill="#2a1016"/><path d="M66 460q-8-34 18-40 24 4 20 40z" fill="#d99a4e"/><path d="M84 420q-7-5-3-10h9q3 5-2 10z" fill="#b87434"/><path d="M76 446l7-7 7 7-7 7z" fill="#ffe27a"/></g>
+    <g><path d="M206 540q0-34 24-34t24 34z" fill="#4a2a4c"/><circle cx="223" cy="524" r="5" fill="#ff6a50"/><circle cx="239" cy="524" r="5" fill="#ff6a50"/></g>
+    <g fill="#ff6a50"><circle cx="44" cy="500" r="4"/><circle cx="57" cy="500" r="4"/><circle cx="214" cy="594" r="4"/><circle cx="227" cy="594" r="4"/></g>
+  </svg>
+  <div>
+    <h1>帰り道</h1>
+    <p class="best" id="best"></p>
+    <ol>
+      <li>スワイプで1歩。宝を拾って深く潜る。</li>
+      <li>引き返せるのは一度だけ。残してきた敵が怒って待っている。</li>
+      <li>地上に持ち帰った宝だけが得点になる。</li>
+    </ol>
+    <div class="acts"><button id="cont" class="go">続きから</button><button id="start" class="go">潜る</button></div>
+  </div>
+</section>
+
+<section id="turn" class="over sheet" role="dialog" aria-modal="true" aria-labelledby="turnh"><div>
+  <h2 id="turnh"></h2><p id="turnp"></p>
+  <div class="two"><button id="stay">まだ潜る</button><button id="back" class="go">引き返す</button></div>
+</div></section>
+
+<section id="help" class="over sheet" role="dialog" aria-modal="true" aria-labelledby="helph"><div>
+  <h2 id="helph">遊び方</h2>
+  <p>スワイプで1歩。指を離さずにいると歩き続ける。敵のほうへ動くと攻撃、自分をタップすると1ターン待つ。</p>
+  <p><b>重さ</b>が6以上になると、右下の丸が減っていく。なくなった瞬間、敵がもう1回動く。重いほど丸は少なく、21以上では毎ターン。</p>
+  <p><b>宝を置く</b>と一番重い宝を手放し、近くの敵が3ターンほど気を取られる。同じ宝が効くのは一度だけ。</p>
+  <div class="foes" id="foes"></div>
+  <p>帰りは残した敵すべてが体力+1、攻撃+1。階を移ると体力が1、薬で3戻る。</p>
+  <div class="two"><button id="quit">あきらめる</button><button id="close" class="go">閉じる</button></div>
+</div></section>
+
+<section id="end" class="over"><div>
+  <h2 id="endh"></h2><p id="endp"></p>
+  <div id="sum" class="num"></div><p id="rec"></p>
+  <ul id="haul"></ul>
+  <button id="again" class="go">もう一度潜る</button>
+</div></section>
+
+<script id="rules">
+// ゲームのルール。画面には触れないので、Node からもそのまま動かせる。
+const W = 9, H = 11, MAX = 8, HP = 8;
+const DIR = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
+const KIND = {
+  slime: { n: 'スライム', hp: 2, atk: 1, see: 3 },
+  bat: { n: 'コウモリ', hp: 1, atk: 1, see: 4 },
+  armor: { n: 'よろい', hp: 3, atk: 2, see: 4 },
+};
+const LOOT = {
+  1: { v: 12, n: ['銀貨の袋', '指輪', '青い石'] },
+  2: { v: 27, n: ['銀の杯', '首飾り', '古い鏡'] },
+  3: { v: 46, n: ['金の像', '宝の壺', '金の冠'] },
+};
+const at = (x, y) => y * W + x;
+const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+
+function rnd(s) {
+  s.r = (s.r + 0x6D2B79F5) | 0;
+  let t = Math.imul(s.r ^ (s.r >>> 15), 1 | s.r);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const pick = (s, a) => a[Math.floor(rnd(s) * a.length)];
+
+// (x,y) から各マスまでの歩数。届かないマスは 999。
+function distances(wall, x, y, skip = -1) {
+  const d = Array(W * H).fill(999), q = [at(x, y)];
+  d[q[0]] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const c = q[i], cx = c % W, cy = (c - cx) / W;
+    for (const k in DIR) {
+      const nx = cx + DIR[k][0], ny = cy + DIR[k][1], n = at(nx, ny);
+      if (inside(nx, ny) && !wall[n] && n !== skip && d[n] === 999) { d[n] = d[c] + 1; q.push(n); }
+    }
+  }
+  return d;
+}
+
+function makeFloor(s, f, up) {
+  for (;;) {
+    const low = up.y < H / 2;
+    const down = { x: Math.floor(rnd(s) * W), y: low ? H - 1 - Math.floor(rnd(s) * 3) : Math.floor(rnd(s) * 3) };
+    const wall = Array.from({ length: W * H }, () => rnd(s) < 0.27 ? 1 : 0);
+    wall[at(up.x, up.y)] = wall[at(down.x, down.y)] = 0;
+    const du = distances(wall, up.x, up.y), dd = distances(wall, down.x, down.y);
+    const goal = at(down.x, down.y);
+    if (du[goal] === 999) continue;
+    du.forEach((v, i) => { if (v === 999) wall[i] = 1; });
+    const open = wall.map((w, i) => w ? -1 : i).filter(i => i >= 0);
+    if (open.length < 62) continue;
+    // どの1マスをふさがれても階段どうしが行き来できる(敵1体で詰まない)
+    // 最短路の上のマスだけ調べれば足りる
+    if (open.some(i => du[i] + dd[i] === du[goal] && du[i] && dd[i] && distances(wall, up.x, up.y, i)[goal] === 999)) continue;
+
+    const free = open.filter(i => i !== goal && i !== at(up.x, up.y));
+    const take = ok => {
+      const c = free.filter(ok), i = c.length ? pick(s, c) : -1;
+      if (i >= 0) free.splice(free.indexOf(i), 1);
+      return i < 0 ? null : { x: i % W, y: Math.floor(i / W) };
+    };
+    const it = [], en = [];
+    const rate = 1 + 0.4 * (f - 1);
+    for (const w of [1, 2, f % 2 ? 1 : 3, 3]) {
+      const p = take(i => du[i] > 2);
+      if (p) it.push({ t: 'gold', w, n: pick(s, LOOT[w].n), v: Math.round(LOOT[w].v * rate * (0.8 + rnd(s) * 0.4)), ...p });
+    }
+    if (rnd(s) < 0.62) { const p = take(i => du[i] > 2); if (p) it.push({ t: rnd(s) < 0.6 ? 'potion' : 'smoke', ...p }); }
+    if (f === MAX) it.push({ t: 'gold', w: 3, n: '王の冠', v: 400, x: down.x, y: down.y });
+    const count = 2 + Math.floor(f / 3);
+    for (let i = 0; i < count; i++) {
+      const r = rnd(s) + f * 0.035;
+      const k = r > 0.85 && f > 1 ? 'armor' : r > 0.5 ? 'bat' : 'slime';
+      const p = take(i => du[i] > 4 && dd[i] > 2);
+      if (p) en.push({ id: f * 10 + i, k, ...p, sx: p.x, sy: p.y, hp: KIND[k].hp, atk: KIND[k].atk, awake: 0, rest: 0, lure: null, mad: 0 });
+    }
+    return { wall, up, down: f === MAX ? null : down, it, en };
+  }
+}
+
+function newGame(seed) {
+  const s = { v: 1, seed, r: seed | 0, f: 1, deep: 1, phase: 'down', hp: HP, x: 4, y: H - 1, bag: [], potion: 0, smoke: 0, haze: 0, turn: 0, clock: 0, kills: 0, floors: [], over: null, by: '' };
+  s.floors.push(makeFloor(s, 1, { x: 4, y: H - 1 }));
+  return s;
+}
+
+const here = s => s.floors[s.f - 1];
+const weight = s => s.bag.reduce((a, b) => a + b.w, 0);
+const worth = s => s.bag.reduce((a, b) => a + b.v, 0);
+const period = w => w < 6 ? 0 : w < 11 ? 4 : w < 16 ? 3 : w < 21 ? 2 : 1;
+const onUp = s => here(s).up.x === s.x && here(s).up.y === s.y;
+const enemyAt = (F, x, y) => F.en.find(e => e.x === x && e.y === y);
+const heaviest = s => s.bag.reduce((a, b) => !a || b.w > a.w || (b.w === a.w && b.v < a.v) ? b : a, null);
+
+function retime(s) {
+  const p = period(weight(s));
+  s.clock = p ? Math.min(s.clock || p, p) : 0;
+}
+
+function climb(s, ev) {
+  if (s.phase === 'down') {
+    s.phase = 'up';
+    s.floors.forEach(F => F.en.forEach(e => { e.hp++; e.atk++; e.mad = e.awake = 1; }));
+  }
+  s.haze = 0;
+  if (s.f === 1) { s.over = 'home'; ev.push({ t: 'home' }); return; }
+  s.hp = Math.min(HP, s.hp + 1);
+  s.f--;
+  const F = here(s);
+  s.x = F.down.x; s.y = F.down.y;
+  // 敵は最初にいた場所へ戻っている
+  F.en.forEach(e => { e.x = e.sx; e.y = e.sy; e.lure = null; e.rest = 0; });
+  ev.push({ t: 'floor' });
+}
+
+function descend(s, ev) {
+  const p = here(s).down;
+  s.hp = Math.min(HP, s.hp + 1);
+  s.f++; s.deep = s.f; s.haze = 0;
+  s.floors.push(makeFloor(s, s.f, { x: p.x, y: p.y }));
+  ev.push({ t: 'floor' });
+}
+
+function enemyMove(s, F, e, tx, ty, away) {
+  const d = distances(F.wall, tx, ty), now = d[at(e.x, e.y)];
+  const ok = Object.values(DIR).map(([a, b]) => ({ x: e.x + a, y: e.y + b })).filter(c =>
+    inside(c.x, c.y) && !F.wall[at(c.x, c.y)] && !enemyAt(F, c.x, c.y) && !(c.x === s.x && c.y === s.y)
+    && !(F.up.x === c.x && F.up.y === c.y) && !(F.down && F.down.x === c.x && F.down.y === c.y));
+  const go = away ? ok : ok.filter(c => d[at(c.x, c.y)] < now);
+  if (go.length) { const c = pick(s, go); e.x = c.x; e.y = c.y; }
+}
+
+function enemyAct(s, F, e, ev) {
+  if (e.lure) { if (e.x !== e.lure.x || e.y !== e.lure.y) enemyMove(s, F, e, e.lure.x, e.lure.y); return; }
+  if (s.haze) { enemyMove(s, F, e, s.x, s.y, true); return; }
+  // スライムはいつも、よろいは行きだけ、2ターンに1回しか動けない
+  if (e.k === 'slime' || (e.k === 'armor' && !e.mad)) { e.rest = e.rest ? 0 : 1; if (!e.rest) return; }
+  for (let n = e.k === 'bat' ? 2 : 1; n--;) {
+    const near = Math.abs(e.x - s.x) + Math.abs(e.y - s.y) === 1;
+    if (e.k === 'bat' && rnd(s) < 0.45) { enemyMove(s, F, e, s.x, s.y, true); continue; }
+    if (!near) { enemyMove(s, F, e, s.x, s.y); continue; }
+    s.hp -= e.atk;
+    ev.push({ t: 'hurt', n: e.atk, id: e.id, dx: s.x - e.x, dy: s.y - e.y });
+    if (s.hp <= 0) { s.hp = 0; s.over = 'dead'; s.by = KIND[e.k].n; ev.push({ t: 'dead' }); }
+    return;
+  }
+}
+
+function enemyPhase(s, ev) {
+  const F = here(s);
+  const d = distances(F.wall, s.x, s.y);
+  for (const e of F.en) {
+    if (s.over) return;
+    if (!e.awake) {
+      if (!s.haze && d[at(e.x, e.y)] <= KIND[e.k].see) { e.awake = 1; ev.push({ t: 'wake', id: e.id }); }
+      continue; // 気づいたターンは動かない
+    }
+    enemyAct(s, F, e, ev);
+  }
+}
+
+// 1手進める。起きたことの一覧を返す。null は無効な手(ターンは進まない)。
+function step(s, a) {
+  if (s.over) return null;
+  const ev = [], F = here(s);
+  if (DIR[a]) {
+    const x = s.x + DIR[a][0], y = s.y + DIR[a][1];
+    if (!inside(x, y) || F.wall[at(x, y)]) return null;
+    const e = enemyAt(F, x, y);
+    if (e) {
+      e.hp--; e.awake = 1; e.lure = null;
+      ev.push({ t: 'strike', id: e.id, x, y, dx: DIR[a][0], dy: DIR[a][1] });
+      if (e.hp <= 0) { F.en.splice(F.en.indexOf(e), 1); s.kills++; ev.push({ t: 'kill', k: e.k, x, y }); }
+    } else {
+      s.x = x; s.y = y;
+      for (const i of F.it.filter(i => i.x === x && i.y === y)) {
+        F.it.splice(F.it.indexOf(i), 1);
+        if (i.t === 'gold') s.bag.push({ n: i.n, v: i.v, w: i.w, u: i.u }); else s[i.t]++;
+        ev.push({ t: 'get', i });
+      }
+      if (F.down && F.down.x === x && F.down.y === y && s.phase === 'down') { s.turn++; retime(s); descend(s, ev); return ev; }
+      if (onUp(s) && s.phase === 'up') { s.turn++; retime(s); climb(s, ev); return ev; }
+    }
+  } else if (a === 'up') {
+    if (!onUp(s)) return null;
+    climb(s, ev); return ev;
+  } else if (a === 'potion') {
+    if (!s.potion || s.hp >= HP) return null;
+    s.potion--; s.hp = Math.min(HP, s.hp + 3); ev.push({ t: 'heal' });
+  } else if (a === 'smoke') {
+    if (!s.smoke) return null;
+    s.smoke--; s.haze = 4; ev.push({ t: 'smoke' });
+  } else if (a === 'drop') {
+    const g = heaviest(s);
+    if (!g) return null;
+    s.bag.splice(s.bag.indexOf(g), 1);
+    F.it.push({ t: 'gold', ...g, u: 1, x: s.x, y: s.y });
+    let n = 0;
+    // 同じ宝で気を引けるのは一度だけ
+    if (!g.u) { const d = distances(F.wall, s.x, s.y); for (const e of F.en) if (e.awake && d[at(e.x, e.y)] <= 5) { e.lure = { x: s.x, y: s.y, t: 4 }; n++; } }
+    ev.push({ t: 'drop', g, n });
+  } else if (a !== 'w') return null;
+
+  s.turn++;
+  retime(s);
+  enemyPhase(s, ev);
+  if (s.clock && !s.over && --s.clock === 0) {
+    ev.push({ t: 'extra' });
+    enemyPhase(s, ev);
+    s.clock = period(weight(s));
+  }
+  if (s.haze) s.haze--;
+  for (const e of F.en) if (e.lure && --e.lure.t <= 0) e.lure = null;
+  return ev;
+}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('board'), g = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const KEY = 'kaerimichi.save', BEST = 'kaerimichi.best';
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+let s = null, playing = false, best = load(BEST) || 0;
+let U = 40, ratio = 1, back = null, backKey = '';
+let from = {}, t0 = 0, fx = [], shake = 0;
+const SPAN = 110;
+
+const TONE = {
+  down: { floor: ['#eeb871', '#e6ab62'], wall: '#7b2c1b', lip: '#98402a', foot: '#c98546', hood: '#17665f', hood2: '#0f4b48' },
+  up: { floor: ['#7f95d6', '#758bcc'], wall: '#17225c', lip: '#2c3b88', foot: '#5a6fb4', hood: '#c93a50', hood2: '#96243c' },
+};
+
+// ---- 絵。1マスを 0〜1 の座標として描く ----
+function shape(c, fill, pts) { c.fillStyle = fill; c.beginPath(); pts(c); c.closePath(); c.fill(); }
+const dot = (c, fill, x, y, r, ry = r) => { c.fillStyle = fill; c.beginPath(); c.ellipse(x, y, r, ry, 0, 0, 7); c.fill(); };
+const shade = c => dot(c, 'rgba(30,8,20,.28)', .5, .87, .33, .08);
+
+const SPRITE = {
+  hero(c, o) {
+    shade(c);
+    const b = Math.min(1, o.w / 14);
+    const r = .13 + b * .16; // 荷物は重さに合わせてふくらむ
+    dot(c, '#8d5a25', .27 - b * .04, .66 - b * .06, r + .02);
+    dot(c, '#d99a4e', .26 - b * .04, .64 - b * .06, r);
+    shape(c, o.tone.hood, c => { c.moveTo(.26, .88); c.lineTo(.28, .46); c.quadraticCurveTo(.32, .12, .56, .12); c.quadraticCurveTo(.82, .14, .83, .46); c.lineTo(.86, .88); });
+    shape(c, o.tone.hood2, c => { c.moveTo(.66, .16); c.quadraticCurveTo(.83, .22, .83, .46); c.lineTo(.86, .88); c.lineTo(.7, .88); });
+    dot(c, '#ffdcae', .57, .42, .18, .16);
+    dot(c, '#2a1016', .52, .42, .03, .042); dot(c, '#2a1016', .65, .42, .03, .042);
+    c.fillStyle = '#ffe27a'; c.fillRect(.5, .64, .14, .06);
+  },
+  slime(c, o) {
+    shade(c);
+    const q = o.rest ? .1 : 0; // 休んでいるターンはつぶれている
+    const a = o.mad ? '#a62a6e' : '#4f8f3a', b = o.mad ? '#7c1a55' : '#376b2a';
+    shape(c, a, c => { c.moveTo(.12 - q / 3, .88); c.quadraticCurveTo(.1, .34 + q, .5, .3 + q * 1.6); c.quadraticCurveTo(.9, .34 + q, .88 + q / 3, .88); });
+    shape(c, b, c => { c.moveTo(.62, .33 + q * 1.5); c.quadraticCurveTo(.9, .4 + q, .88 + q / 3, .88); c.lineTo(.68, .88); c.quadraticCurveTo(.78, .6, .62, .33 + q * 1.5); });
+    dot(c, 'rgba(255,255,255,.5)', .34, .46 + q, .05, .07);
+    eyes(c, o, .4, .6, .62 + q / 2);
+  },
+  bat(c, o) {
+    dot(c, 'rgba(30,8,20,.22)', .5, .9, .2, .05);
+    const f = o.awake ? Math.sin(o.time / 70) * .09 : .16, a = o.mad ? '#8a1f38' : '#5a3a78', b = o.mad ? '#641228' : '#432a5c';
+    for (const m of [1, -1]) {
+      c.save(); if (m < 0) { c.translate(1, 0); c.scale(-1, 1); }
+      shape(c, m > 0 ? a : b, c => { c.moveTo(.42, .42); c.quadraticCurveTo(.2, .2 + f, .02, .36 + f); c.quadraticCurveTo(.1, .46 + f, .1, .62 + f); c.quadraticCurveTo(.2, .52 + f, .27, .66); c.quadraticCurveTo(.34, .56, .46, .64); });
+      c.restore();
+    }
+    shape(c, a, c => { c.moveTo(.33, .34); c.lineTo(.34, .2); c.lineTo(.45, .3); c.lineTo(.55, .3); c.lineTo(.66, .2); c.lineTo(.67, .34); c.quadraticCurveTo(.74, .72, .5, .74); c.quadraticCurveTo(.26, .72, .33, .34); });
+    eyes(c, o, .42, .58, .46);
+    shape(c, '#fff', c => { c.moveTo(.43, .58); c.lineTo(.49, .58); c.lineTo(.46, .65); }); shape(c, '#fff', c => { c.moveTo(.51, .58); c.lineTo(.57, .58); c.lineTo(.54, .65); });
+  },
+  armor(c, o) {
+    shade(c);
+    const q = o.rest && !o.mad ? .05 : 0, a = o.mad ? '#c9505a' : '#a9b0bd', b = o.mad ? '#8c2836' : '#737b8c';
+    c.fillStyle = b; c.fillRect(.27, .76, .17, .12); c.fillRect(.56, .76, .17, .12);
+    shape(c, a, c => { c.moveTo(.18, .54 + q); c.quadraticCurveTo(.5, .42 + q, .82, .54 + q); c.lineTo(.75, .82); c.lineTo(.25, .82); });
+    shape(c, b, c => { c.moveTo(.56, .48 + q); c.lineTo(.82, .54 + q); c.lineTo(.75, .82); c.lineTo(.56, .82); });
+    shape(c, a, c => { c.moveTo(.26, .54 + q); c.lineTo(.26, .3 + q); c.quadraticCurveTo(.5, .02 + q, .74, .3 + q); c.lineTo(.74, .54 + q); });
+    shape(c, b, c => { c.moveTo(.6, .16 + q); c.quadraticCurveTo(.72, .2 + q, .74, .3 + q); c.lineTo(.74, .54 + q); c.lineTo(.6, .54 + q); });
+    shape(c, '#e23f2a', c => { c.moveTo(.5, .17 + q); c.quadraticCurveTo(.44, .0 + q, .22, .06 + q); c.quadraticCurveTo(.36, .1 + q, .4, .2 + q); });
+    c.fillStyle = '#24121c'; c.fillRect(.31, .33 + q, .38, .12);
+    if (o.awake) { dot(c, o.mad ? '#ffe14a' : '#ff8a66', .42, .39 + q, .035); dot(c, o.mad ? '#ffe14a' : '#ff8a66', .58, .39 + q, .035); }
+    c.fillStyle = '#e9edf5'; c.fillRect(.86, .3 + q, .06, .42); c.fillStyle = '#7a4a22'; c.fillRect(.8, .7 + q, .18, .05);
+  },
+  1(c) { small(c); shape(c, '#2f9fd0', c => { c.moveTo(.5, .32); c.lineTo(.7, .5); c.lineTo(.5, .8); c.lineTo(.3, .5); }); shape(c, '#1c6f9c', c => { c.moveTo(.5, .32); c.lineTo(.7, .5); c.lineTo(.5, .8); }); shape(c, '#bdeaff', c => { c.moveTo(.5, .32); c.lineTo(.58, .5); c.lineTo(.42, .5); }); },
+  2(c) { small(c); c.fillStyle = '#8f98ab'; c.fillRect(.46, .56, .08, .2); c.fillRect(.34, .74, .32, .08); shape(c, '#e6ebf5', c => { c.moveTo(.25, .24); c.lineTo(.75, .24); c.quadraticCurveTo(.74, .6, .5, .6); c.quadraticCurveTo(.26, .6, .25, .24); }); shape(c, '#aab3c6', c => { c.moveTo(.56, .24); c.lineTo(.75, .24); c.quadraticCurveTo(.74, .6, .5, .6); c.quadraticCurveTo(.6, .5, .56, .24); }); },
+  3(c) { small(c); shape(c, '#ffc52e', c => { c.moveTo(.16, .82); c.lineTo(.1, .34); c.lineTo(.33, .52); c.lineTo(.5, .2); c.lineTo(.67, .52); c.lineTo(.9, .34); c.lineTo(.84, .82); }); shape(c, '#e0901a', c => { c.moveTo(.5, .2); c.lineTo(.67, .52); c.lineTo(.9, .34); c.lineTo(.84, .82); c.lineTo(.6, .82); }); c.fillStyle = '#b96a10'; c.fillRect(.17, .71, .66, .06); dot(c, '#e23f2a', .5, .6, .055); },
+  potion(c) { small(c); c.fillStyle = '#fff'; c.fillRect(.43, .2, .14, .22); c.fillStyle = '#8a5528'; c.fillRect(.42, .14, .16, .09); dot(c, '#fff', .5, .6, .24); dot(c, '#e8344e', .5, .62, .19); dot(c, '#ff9aa8', .43, .55, .05); },
+  smoke(c) { small(c); dot(c, '#3c3550', .5, .58, .25); dot(c, '#6a6187', .42, .5, .09); c.fillStyle = '#c99556'; c.fillRect(.48, .2, .05, .16); dot(c, '#ffb52e', .51, .19, .06); },
+};
+function small(c) { dot(c, 'rgba(30,8,20,.25)', .5, .85, .26, .06); }
+function eyes(c, o, a, b, y) {
+  if (!o.awake) { c.fillStyle = '#23101c'; c.fillRect(a - .05, y, .1, .025); c.fillRect(b - .05, y, .1, .025); return; }
+  for (const [x, m] of [[a, 1], [b, -1]]) {
+    dot(c, o.mad ? '#ffe14a' : '#fff', x, y, .065, .075); dot(c, '#23101c', x + .015 * m, y + .01, .03, .042);
+    if (o.mad) { c.save(); c.translate(x, y - .07); c.rotate(.45 * m); c.fillStyle = '#3a0a1c'; c.fillRect(-.085, -.025, .17, .045); c.restore(); }
+  }
+}
+function put(c, k, x, y, u, o = {}) { c.save(); c.translate(x * u, y * u); c.scale(u, u); SPRITE[k](c, o); c.restore(); }
+
+// 床と壁は階ごとに一度だけ描いておく
+function backdrop() {
+  const F = here(s), key = [s.seed, s.f, s.phase, U, ratio].join();
+  if (key === backKey) return;
+  backKey = key;
+  back = document.createElement('canvas'); back.width = cv.width; back.height = cv.height;
+  const c = back.getContext('2d'), T = TONE[s.phase];
+  c.scale(ratio, ratio);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const w = F.wall[at(x, y)], X = x * U, Y = y * U;
+    if (w) {
+      c.fillStyle = T.wall; c.fillRect(X, Y, U + .5, U + .5);
+      c.fillStyle = T.lip; c.beginPath(); c.roundRect(X + U * .06, Y + U * .05, U * .88, U * .62, U * .14); c.fill();
+      if ((x * 7 + y * 5) % 3 === 0) { c.fillStyle = T.wall; c.fillRect(X + U * .24, Y + U * .3, U * .3, U * .06); }
+    } else {
+      c.fillStyle = T.floor[(x + y) % 2]; c.fillRect(X, Y, U + .5, U + .5);
+      if (y && F.wall[at(x, y - 1)]) { c.fillStyle = T.foot; c.fillRect(X, Y, U + .5, U * .14); }
+    }
+  }
+  stairs(c, F.up, true, T);
+  if (F.down) stairs(c, F.down, false, T);
+}
+function stairs(c, p, up, T) {
+  c.save(); c.translate(p.x * U, p.y * U); c.scale(U, U);
+  c.fillStyle = up ? '#fff3d2' : '#2c0f1c'; c.beginPath(); c.roundRect(.06, .06, .88, .88, .12); c.fill();
+  const col = up ? ['#e8cf9c', '#d9b877', '#c89f58', '#b58745'] : ['#8a4a34', '#6c3329', '#4e2221', '#35151d'];
+  for (let i = 0; i < 4; i++) { c.fillStyle = col[i]; c.fillRect(.14 + (up ? 0 : i * .09), .7 - i * .17 + (up ? 0 : 0), .72 - i * .09 * (up ? 1 : 1), .15); }
+  // 閉ざされた下り階段
+  if (!up && s.phase === 'up') { c.fillStyle = T.wall; c.fillRect(.06, .06, .88, .88); c.strokeStyle = T.lip; c.lineWidth = .1; c.beginPath(); c.moveTo(.2, .2); c.lineTo(.8, .8); c.moveTo(.8, .2); c.lineTo(.2, .8); c.stroke(); }
+  else { shape(c, up ? '#17665f' : '#ffd84a', c => { const y = up ? .3 : .7, d = up ? -1 : 1; c.moveTo(.5, y + .16 * d); c.lineTo(.68, y - .06 * d); c.lineTo(.32, y - .06 * d); }); }
+  c.restore();
+}
+
+function draw(now) {
+  if (!s) return;
+  backdrop();
+  const k = calm.matches ? 1 : Math.min(1, (now - t0) / SPAN), e = 1 - (1 - k) ** 2, F = here(s);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(back, 0, 0);
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  if (shake > now && !calm.matches) g.translate(Math.sin(now / 14) * 3, 0);
+  for (const i of F.it) {
+    if (i.t === 'gold') {
+      put(g, i.w, i.x, i.y, U);
+      for (let n = 0; n < i.w; n++) { dot(g, '#2a1016', (i.x + .12) * U, (i.y + .16 + n * .19) * U, U * .085); dot(g, '#fff', (i.x + .12) * U, (i.y + .16 + n * .19) * U, U * .055); }
+    } else put(g, i.t, i.x, i.y, U);
+  }
+  const pos = (id, x, y) => { const p = from[id]; let a = p ? p[0] + (x - p[0]) * e : x, b = p ? p[1] + (y - p[1]) * e : y; const h = fx.find(f => f.bump === id); if (h) { const m = Math.sin(Math.min(1, (now - h.t) / 160) * Math.PI) * .3; a += h.dx * m; b += h.dy * m; } return [a, b]; };
+  const actors = F.en.map(o => ({ o, y: o.y })).concat({ hero: 1, y: s.y }).sort((a, b) => a.y - b.y);
+  for (const a of actors) {
+    if (a.hero) {
+      if (s.over === 'dead') g.globalAlpha = .45;
+      const [x, y] = pos('me', s.x, s.y); put(g, 'hero', x, y - .06, U, { w: weight(s), tone: TONE[s.phase] }); g.globalAlpha = 1;
+      continue;
+    }
+    const o = a.o, [x, y] = pos(o.id, o.x, o.y);
+    const lift = o.awake && !calm.matches && o.k !== 'bat' ? Math.abs(Math.sin(now / 300 + o.id)) * .025 : 0;
+    if (s.haze) g.globalAlpha = .7;
+    put(g, o.k, x, y - .06 - lift, U, { ...o, time: calm.matches ? 0 : now });
+    g.globalAlpha = 1;
+    const bw = U * .13, X = (x + .5) * U - (o.hp * bw * 1.25 - bw * .25) / 2;
+    for (let n = 0; n < o.hp; n++) { g.fillStyle = '#2a1016'; g.fillRect(X + n * bw * 1.25 - 1, (y + .89) * U - 1, bw + 2, U * .09 + 2); g.fillStyle = '#ff6a50'; g.fillRect(X + n * bw * 1.25, (y + .89) * U, bw, U * .09); }
+    if (o.lure || s.haze || !o.awake) label(o.lure ? '♪' : s.haze ? '?' : 'z', (x + .84) * U, (y + .2) * U, U * .36, '#fff');
+  }
+  if (s.haze) { g.fillStyle = 'rgba(235,230,245,.28)'; g.fillRect(-9, -9, W * U + 18, H * U + 18); }
+  fx = fx.filter(f => now - f.t < (f.txt ? 900 : 180));
+  for (const f of fx) if (f.txt) { const q = (now - f.t) / 900; g.globalAlpha = Math.min(1, 2.4 - q * 2.4); label(f.txt, Math.max(U * .8, Math.min((W - .8) * U, (f.x + .5) * U)), Math.max(U * .3, (f.y + .1 - q * .7) * U), U * .44, f.col); g.globalAlpha = 1; }
+}
+function label(t, x, y, size, col) { g.font = `900 ${size}px "Zen Maru Gothic",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = size * .3; g.strokeStyle = '#2a1016'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); }
+
+function fit() {
+  const b = $('hold').getBoundingClientRect();
+  if (!b.width || !b.height) return;
+  U = Math.floor(Math.min(b.width / W, b.height / H));
+  ratio = Math.min(3, devicePixelRatio || 1);
+  cv.width = U * W * ratio; cv.height = U * H * ratio;
+  cv.style.width = U * W + 'px'; cv.style.height = U * H + 'px';
+  draw(performance.now());
+}
+const sizer = new ResizeObserver(fit); sizer.observe($('hold'));
+function loop(now) { if (playing) draw(now); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+// ---- まわりの表示 ----
+const HEART = c => `<svg viewBox="0 0 20 18" aria-hidden="true"><path d="M10 17C-8 6 4-5 10 3.5 16-5 28 6 10 17Z" fill="${c}"/></svg>`;
+function hud() {
+  document.body.classList.toggle('up', s.phase === 'up');
+  $('floor').textContent = `地下${s.f}階`;
+  $('hearts').innerHTML = Array.from({ length: HP }, (_, i) => HEART(i < s.hp ? '#ff6a50' : 'var(--deep)')).join('');
+  $('hearts').setAttribute('aria-label', `体力 ${s.hp} / ${HP}`);
+  $('gold').innerHTML = `${worth(s)}<small> 枚</small>`;
+  $('route').innerHTML = `<em>${s.phase === 'up' ? '帰り' : '行き'}</em>` + Array.from({ length: MAX }, (_, i) => {
+    const F = s.floors[i], n = F ? F.en.length : 0;
+    return `<span class="${F ? 'seen' : ''} ${i + 1 === s.f ? 'now' : ''}" role="img" aria-label="地下${i + 1}階${F ? ` 敵${n}体` : ' 未踏'}">${i + 1}<i>${'<b></b>'.repeat(n)}</i></span>`;
+  }).join('');
+  const w = weight(s), p = period(w);
+  $('kg').textContent = p === 1 ? `重さ${w} 敵が毎回2度動く` : p ? `重さ${w} 敵の追加行動まで` : `重さ${w} 身軽`;
+  $('pips').innerHTML = Array.from({ length: p }, (_, i) => `<b class="${i < s.clock ? 'on' : ''}"></b>`).join('');
+  $('pips').className = s.clock === 1 ? 'next' : '';
+  const h = heaviest(s);
+  $('drop').disabled = !h; $('dropn').textContent = h ? `${h.n} 重さ${h.w}` : '宝なし';
+  $('potion').disabled = !s.potion || s.hp >= HP; $('potn').textContent = s.potion ? `残り${s.potion}` : 'なし';
+  $('smoke').disabled = !s.smoke; $('smon').textContent = s.smoke ? `残り${s.smoke}` : 'なし';
+}
+const say = t => { $('msg').textContent = t; };
+
+function tell(ev) {
+  const T = performance.now();
+  const lines = [];
+  const pop = (txt, x, y, col) => fx.push({ t: T + fx.filter(f => f.txt && T - f.t < 50).length * 40, txt, x, y, col });
+  for (const e of ev) {
+    if (e.t === 'strike') { fx.push({ t: T, bump: 'me', dx: e.dx, dy: e.dy }); pop('-1', e.x, e.y, '#fff'); }
+    if (e.t === 'kill') lines.push(`${KIND[e.k].n}を倒した。`);
+    if (e.t === 'get') { const i = e.i; if (i.t === 'gold') { pop(`+${i.v}`, s.x, s.y, '#ffd84a'); lines.push(`${i.n}を拾った。${i.v}枚、重さ${i.w}。`); } else lines.push(i.t === 'potion' ? '薬を拾った。' : '煙玉を拾った。敵の目をくらませる。'); }
+    if (e.t === 'hurt') { fx.push({ t: T + 40, bump: e.id, dx: e.dx, dy: e.dy }); pop(`-${e.n}`, s.x, s.y, '#ff6a50'); shake = T + 180; lines.push(`${e.n}のダメージ。`); }
+    if (e.t === 'extra') lines.push('荷が重い。敵がもう1回動いた。');
+    if (e.t === 'heal') { pop('+3', s.x, s.y, '#8ff0a0'); lines.push('体力が回復した。'); }
+    if (e.t === 'smoke') lines.push('煙で敵が見失っている。');
+    if (e.t === 'drop') lines.push(e.n ? `${e.g.n}を置いた。敵が気を取られている。` : `${e.g.n}を置いた。`);
+    if (e.t === 'wake') { const o = here(s).en.find(o => o.id === e.id); if (o) { pop('!', o.x, o.y - .3, '#ffd84a'); lines.push(`${KIND[o.k].n}に気づかれた。`); } }
+    if (e.t === 'floor') lines.push(s.phase === 'up' ? (here(s).en.length ? `残した敵が${here(s).en.length}体、怒っている。` : 'この階の敵は倒してある。') : `地下${s.f}階に下りた。`);
+  }
+  if (lines.length) say(lines.slice(-2).join(' ')); else if (onUp(s) && s.phase === 'down') say('ここをタップすると引き返せる。'); else say('');
+}
+
+function act(a) {
+  if (!playing || !s || s.over || open()) return false;
+  const prev = { me: [s.x, s.y] }; here(s).en.forEach(e => { prev[e.id] = [e.x, e.y]; });
+  const f = s.f, ev = step(s, a);
+  if (!ev) return false;
+  from = s.f === f ? prev : {}; t0 = performance.now();
+  if (s.f !== f) fx = [];
+  hud(); tell(ev);
+  store(KEY, s.over ? null : s);
+  if (s.over) setTimeout(finish, s.over === 'dead' && !calm.matches ? 800 : 0);
+  else if (s.phase === 'down' && DIR[a] && onUp(s) && !ev.some(e => e.t === 'floor' || e.t === 'strike')) askTurn();
+  return true;
+}
+
+// ---- 画面の切り替え ----
+const open = () => document.querySelector('.over.on');
+const show = (id, on = true) => $(id).classList.toggle('on', on);
+function askTurn() {
+  halt();
+  const rest = s.floors.slice(0, s.f - 1).reduce((a, F) => a + F.en.length, 0);
+  $('turnh').textContent = s.f === 1 ? '地上へ帰る?' : 'ここで引き返す?';
+  $('turnp').textContent = s.f === 1 ? `宝は${worth(s)}枚。出ると今回の探索は終わり。` : `宝は${worth(s)}枚。地上まで${s.f - 1}階、残してきた敵は${rest}体。引き返すと、もう下へは潜れない。`;
+  $('back').textContent = s.f === 1 ? '帰る' : '引き返す';
+  show('turn'); $('stay').focus();
+}
+function finish() {
+  if (!s || !s.over) return;
+  const home = s.over === 'home', v = worth(s), rec = home && v > best;
+  if (rec) { best = v; store(BEST, best); }
+  $('end').classList.toggle('lost', !home);
+  $('endh').textContent = home ? (v ? 'ただいま' : '手ぶらで帰宅') : '帰れなかった';
+  $('endp').textContent = home ? `地下${s.deep}階まで潜り、${s.turn}ターンで帰ってきた。` : `${s.phase === 'up' ? '帰り' : '行き'}の地下${s.f}階で、${s.by ? s.by + 'にやられた' : '力尽きた'}。到達は地下${s.deep}階。`;
+  $('sum').innerHTML = `${home ? v : 0}<small> 枚</small>`;
+  $('rec').textContent = rec ? '最高記録を更新した。' : home ? `最高記録は${best}枚。` : `失った宝は${v}枚。最高記録は${best}枚。`;
+  $('haul').replaceChildren(...[...s.bag].sort((a, b) => b.v - a.v).map(b => { const li = document.createElement('li'), x = document.createElement('span'), y = document.createElement('span'); x.textContent = b.n; y.textContent = `${b.v}枚`; li.append(x, y); return li; }));
+  playing = false; show('end'); $('end').scrollTop = 0;
+}
+function play(state) {
+  s = state; playing = true; from = {}; fx = [];
+  for (const id of ['title', 'end', 'turn', 'help']) show(id, false);
+  hud(); fit();
+  say(s.turn ? '続きから。' : '宝を拾って、帰れるうちに帰ろう。');
+  store(KEY, s);
+}
+const fresh = () => play(newGame((Math.random() * 2 ** 31) | 0));
+function title() {
+  const old = s && !s.over;
+  $('best').textContent = best ? `最高記録 ${best}枚` : '';
+  $('cont').hidden = !old;
+  if (old) $('cont').textContent = `続きから(地下${s.f}階、${worth(s)}枚)`;
+  $('start').textContent = old ? '最初から潜る' : '潜る';
+  $('start').className = old ? '' : 'go';
+  show('title');
+}
+
+$('start').onclick = fresh; $('again').onclick = fresh;
+$('cont').onclick = () => play(s);
+$('stay').onclick = () => { show('turn', false); say(here(s).down ? 'まだ潜る。' : 'ここが一番深い階だ。'); };
+$('back').onclick = () => { show('turn', false); act('up'); };
+$('ask').onclick = () => { halt(); $('quit').textContent = 'あきらめる'; show('help'); $('close').focus(); };
+$('close').onclick = () => show('help', false);
+$('quit').onclick = () => {
+  if ($('quit').textContent === 'あきらめる') { $('quit').textContent = '宝を失うが、いい?'; return; }
+  show('help', false); s.over = 'dead'; s.by = ''; store(KEY, null); finish(); };
+for (const id of ['drop', 'potion', 'smoke']) $(id).onclick = () => act(id);
+$('foes').innerHTML = [['slime', '2ターンに1回だけ動く。つぶれているターンが攻めどき。'], ['bat', 'ふらふら動くが、1ターンに2歩進む。'], ['armor', '行きは2ターンに1回。帰りは毎ターン追ってくる。']]
+  .map(([k, t]) => `<div><canvas width="144" height="144" data-k="${k}"></canvas><span><b>${KIND[k].n}</b> 体力${KIND[k].hp} 攻撃${KIND[k].atk}<br>${t}</span></div>`).join('');
+document.querySelectorAll('#foes canvas').forEach(c => put(c.getContext('2d'), c.dataset.k, 0, 0, 144, { awake: 1, time: 0 }));
+
+// ---- 操作 ----
+let ptr = null, timer = 0;
+function halt() { clearInterval(timer); clearTimeout(timer); timer = 0; ptr = null; }
+// 押したままの連続歩き。敵に気づかれている間は1歩ずつに戻す
+function repeat(a) {
+  clearTimeout(timer);
+  timer = setTimeout(function again() {
+    if (!ptr || here(s).en.some(e => e.awake)) return;
+    const f = s.f;
+    if (act(a) && s.f === f && !here(s).en.some(e => e.awake)) timer = setTimeout(again, 150);
+  }, 320);
+}
+const hold = $('hold');
+// 盤面のスワイプをスクロールと見なされると、直後のボタンのタップが捨てられてしまう
+hold.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+hold.addEventListener('pointerdown', e => { if (ptr || !playing) return; ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, done: false }; try { hold.setPointerCapture(e.pointerId); } catch {} });
+hold.addEventListener('pointermove', e => {
+  if (!ptr || ptr.id !== e.pointerId || ptr.done) return;
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+  ptr.done = true;
+  const a = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u');
+  if (act(a) && ptr) repeat(a);
+});
+hold.addEventListener('pointerup', e => {
+  if (!ptr || ptr.id !== e.pointerId) return;
+  const tap = !ptr.done; halt();
+  if (!tap) return;
+  const b = cv.getBoundingClientRect(), dx = Math.floor((e.clientX - b.left) / U) - s.x, dy = Math.floor((e.clientY - b.top) / U) - s.y;
+  if (!dx && !dy) { if (onUp(s) && s.phase === 'down') askTurn(); else act('w'); }
+  else act(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'));
+});
+hold.addEventListener('pointercancel', halt);
+addEventListener('blur', halt);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { show('help', false); show('turn', false); return; }
+  if (open() || !playing || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r', ' ': 'w' }[e.key];
+  if (!k || (k === 'w' && e.target.closest('button'))) return;
+  e.preventDefault();
+  if (k === 'w' && onUp(s) && s.phase === 'down') askTurn(); else act(k);
+});
+
+// ---- 起動。途中のデータがあれば続きから遊べる ----
+const valid = d => d && d.v === 1 && Array.isArray(d.floors) && d.floors[d.f - 1] && !d.over ? d : null;
+function boot(d) {
+  s = valid(d && d.s) || valid(load(KEY));
+  if (d && d.live && s) play(s); else title();
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ s, live: playing }));
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+}
+</script>
+</body>
+</html>
